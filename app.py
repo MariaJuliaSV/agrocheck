@@ -1,3 +1,44 @@
+# =====================================================================
+#  AGROCHECK — identificação de doenças em folhas de milho e batata
+# =====================================================================
+#
+#  COMO LER ESTE ARQUIVO (roteiro de estudo — acompanha a apostila)
+#  -----------------------------------------------------------------
+#  Procure no arquivo pelas marcações "[PASSO N]" e leia nesta ordem:
+#
+#    [PASSO 1] Importações e configuração da página
+#    [PASSO 2] Login de demonstração (usuários fixos + tela de login)
+#    [PASSO 3] Carregar o modelo de IA (arquivo .keras)
+#    [PASSO 4] Lista de classes (a "tradução" das respostas do modelo)
+#    [PASSO 5] Envio da imagem (file_uploader)
+#    [PASSO 6] O CORAÇÃO DA IA: preparar a imagem e fazer a previsão
+#    [PASSO 7] Mostrar o resultado, as probabilidades e o tratamento
+#    [PASSO 8] Arquivo tratamentos.py (textos de manejo de cada classe)
+#
+#  Partes de "apoio" (pode deixar para o fim):
+#    [APOIO A] função html() — atalho para escrever HTML na página
+#    [APOIO B] bloco de CSS — cores, fontes e formato dos cartões
+#    [APOIO C] script do Enter — pula do campo Usuário para a Senha
+#
+#  IDEIA MAIS IMPORTANTE DO STREAMLIT:
+#    A cada clique ou envio de arquivo, o Streamlit roda ESTE ARQUIVO
+#    INTEIRO de novo, de cima para baixo. Por isso:
+#      - o que precisa "sobreviver" entre um clique e outro fica guardado
+#        em st.session_state (uma espécie de memória da sessão);
+#      - o modelo é carregado só uma vez graças ao @st.cache_resource;
+#      - st.stop() interrompe a execução naquele ponto (usado no login).
+# =====================================================================
+
+
+# [PASSO 1] IMPORTAÇÕES -------------------------------------------------
+# os           -> verificar se o arquivo do modelo existe
+# unicodedata  -> tirar acentos ao comparar o nome de usuário
+# streamlit    -> biblioteca que transforma o script Python em site
+# components   -> permite rodar um pequeno JavaScript (usado no [APOIO C])
+# tensorflow   -> biblioteca de IA que carrega e executa o modelo
+# numpy        -> trabalha com a imagem como uma matriz de números
+# PIL (Pillow) -> abre e redimensiona a imagem enviada
+# tratamentos  -> nosso arquivo com os textos de manejo ([PASSO 8])
 import os
 import unicodedata
 
@@ -10,7 +51,7 @@ from PIL import Image
 from tratamentos import TRATAMENTOS
 
 # -----------------------------------------
-# LOGIN DE DEMONSTRAÇÃO
+# [PASSO 2] LOGIN DE DEMONSTRAÇÃO (parte 1: usuários)
 # -----------------------------------------
 # Usuários e senhas fixos, só para a apresentação do trabalho.
 # Para adicionar, remover ou trocar, basta mudar o dicionário abaixo
@@ -23,8 +64,10 @@ USUARIOS_DEMO = {
 }
 
 # -----------------------------------------
-# CONFIGURAÇÕES
+# [PASSO 1] CONFIGURAÇÕES DA PÁGINA
 # -----------------------------------------
+# Título da aba do navegador, ícone e largura do conteúdo.
+# Precisa ser o primeiro comando "st." que aparece na tela.
 
 st.set_page_config(
     page_title="AgroCheck | Milho e Batata",
@@ -33,6 +76,7 @@ st.set_page_config(
 )
 
 
+# [APOIO A] Atalho para escrever HTML (cartões, títulos, avisos) na página.
 def html(conteudo):
     """Mostra um trecho de HTML.
 
@@ -44,8 +88,12 @@ def html(conteudo):
 
 
 # -----------------------------------------
-# ESTILO VISUAL
+# [APOIO B] ESTILO VISUAL (CSS)
 # -----------------------------------------
+# Tudo dentro de <style> ... </style> é CSS: define cores, fontes,
+# espaçamentos e o formato dos cartões. Não tem lógica de IA aqui.
+# As classes CSS (ex.: .card, .hero, .badge) são usadas nos trechos
+# de HTML mais abaixo.
 
 st.markdown("""
 <style>
@@ -559,8 +607,9 @@ input[type="password"]::-ms-clear {
 
 
 # -----------------------------------------
-# TELA DE LOGIN
+# [PASSO 2] TELA DE LOGIN (parte 2: funções e tela)
 # -----------------------------------------
+# Funções auxiliares usadas no login e no botão "Sair".
 
 def normalizar(texto):
     """Deixa o texto em minúsculas, sem acentos e sem espaços nas pontas.
@@ -592,6 +641,7 @@ def sair():
     st.session_state.pop("usuario_nome", None)
 
 
+# Percorre o dicionário USUARIOS_DEMO procurando um nome e senha que batam.
 def conferir_login(usuario_digitado, senha_digitada):
     """Devolve o nome do usuário se o login estiver certo, ou None se não."""
     for nome, senha_certa in USUARIOS_DEMO.items():
@@ -600,7 +650,7 @@ def conferir_login(usuario_digitado, senha_digitada):
     return None
 
 
-# Enter no campo "Usuário" passa para o campo "Senha" (em vez de tentar entrar).
+# [APOIO C] Enter no campo "Usuário" passa para o campo "Senha" (em vez de tentar entrar).
 # O código fica preso só no campo Usuário e só reage à tecla Enter.
 # Se algo der errado, ele não faz nada (o login continua funcionando normal).
 SCRIPT_ENTER_PROXIMO_CAMPO = """
@@ -635,6 +685,8 @@ SCRIPT_ENTER_PROXIMO_CAMPO = """
 """
 
 
+# Se ainda NÃO está logado: mostra a tela de login e para por aqui.
+# st.session_state["logado"] é a "memória" que diz se o login já foi feito.
 if not st.session_state.get("logado", False):
 
     html("""
@@ -648,6 +700,8 @@ if not st.session_state.get("logado", False):
     _, col_login, _ = st.columns([1, 2, 1])
 
     with col_login:
+        # st.form agrupa os campos: os valores só são enviados ao clicar
+        # em "Entrar" (ou apertar Enter no campo de senha).
         with st.form("form_login"):
             html('<div class="login-form-titulo">Entrar</div>')
 
@@ -664,6 +718,8 @@ if not st.session_state.get("logado", False):
         if entrar:
             nome_logado = conferir_login(usuario, senha)
             if nome_logado:
+                # Guarda na memória da sessão que entrou e quem entrou,
+                # e roda o script de novo (agora já logado).
                 st.session_state.logado = True
                 st.session_state.usuario_nome = nome_logado
                 st.rerun()
@@ -678,6 +734,7 @@ if not st.session_state.get("logado", False):
     st.stop()
 
 
+# Daqui para baixo, o usuário JÁ ESTÁ LOGADO.
 # Saudação + botão Sair, na mesma linha (o botão fica à direita)
 with st.container(
     key="barra_usuario",
@@ -700,12 +757,16 @@ with st.container(
 
 
 # -----------------------------------------
-# CARREGAR MODELO
+# [PASSO 3] CARREGAR O MODELO DE IA
 # -----------------------------------------
+# O arquivo .keras é a "IA treinada": guarda a arquitetura MobileNetV2
+# e todos os pesos aprendidos no treino (caderno do Colab).
 
 ARQUIVO_MODELO = "agrocheck_turbinado.keras"
 
 
+# @st.cache_resource faz o modelo ser carregado UMA vez só e reaproveitado
+# em todas as execuções seguintes (carregar a cada clique seria lento).
 @st.cache_resource
 def carregar_modelo():
     return tf.keras.models.load_model(ARQUIVO_MODELO)
@@ -724,8 +785,11 @@ with st.spinner("Preparando o AgroCheck..."):
 
 
 # -----------------------------------------
-# CLASSES
+# [PASSO 4] CLASSES (o que cada saída do modelo significa)
 # -----------------------------------------
+# O modelo devolve 7 números (um por classe). Ele não sabe "nomes":
+# a saída 0 é a classe 0, a saída 1 é a classe 1, e assim por diante.
+# Esta lista traduz a posição para o nome em português.
 
 # A ordem precisa ser IGUAL à do treino (caderno AgroCheck_Treino_Milho_Batata):
 # 0 Corn___Common_Rust_Leaf, 1 Corn___Gray_Leaf_Spot_Leaf, 2 Corn___Healthy_Leaf,
@@ -751,11 +815,10 @@ if saidas_modelo != len(classes):
     st.stop()
 
 
-# Textos e ícones de cada tipo de resultado
+# Textos e ícones de cada tipo de resultado (o "tipo" vem do tratamentos.py)
 TIPOS = {
     "saudavel": {"icone": "✅", "badge": "Planta saudável"},
     "doenca": {"icone": "🦠", "badge": "Doença identificada"},
-    "pos_colheita": {"icone": "📦", "badge": "Problema pós-colheita"},
 }
 
 # Abaixo desta pontuação, sugerimos tirar outra foto
@@ -763,8 +826,11 @@ LIMITE_CONFIANCA = 0.60
 
 
 # -----------------------------------------
-# FUNÇÕES DE EXIBIÇÃO
+# [PASSO 7] FUNÇÕES DE EXIBIÇÃO (são definidas aqui e usadas no fim)
 # -----------------------------------------
+# mostrar_resultado      -> cartão com a classe vencedora e a pontuação
+# mostrar_probabilidades -> barras com a pontuação de todas as classes
+# mostrar_tratamento     -> cartão com sintomas e manejo (do tratamentos.py)
 
 def mostrar_resultado(indice, confianca):
     """Card com a identificação e a pontuação da classe vencedora."""
@@ -774,7 +840,7 @@ def mostrar_resultado(indice, confianca):
     if confianca < LIMITE_CONFIANCA:
         aviso_baixo = (
             '<div class="low-score">💡 Pontuação baixa: o modelo ficou em dúvida. '
-            'Tente outra foto, com boa luz e a folha ou raiz bem enquadrada.</div>'
+            'Tente outra foto, com boa luz e uma folha só, bem enquadrada.</div>'
         )
 
     html(f"""
@@ -848,8 +914,6 @@ def mostrar_tratamento(nome_classe):
 
     if tipo == "saudavel":
         titulo_manejo = "🌿 Dicas de prevenção"
-    elif tipo == "pos_colheita":
-        titulo_manejo = "🧺 Cuidados na pós-colheita e no armazenamento"
     else:
         titulo_manejo = "🛠️ Recomendações de manejo"
 
@@ -873,7 +937,7 @@ def mostrar_tratamento(nome_classe):
 
 
 # -----------------------------------------
-# CABEÇALHO
+# CABEÇALHO (faixa verde com o nome AgroCheck)
 # -----------------------------------------
 
 html("""
@@ -895,7 +959,7 @@ html("""
 
 
 # -----------------------------------------
-# ÁREA DE ANÁLISE
+# [PASSO 5] ÁREA DE ANÁLISE: ENVIO DA IMAGEM
 # -----------------------------------------
 
 html("""
@@ -905,6 +969,9 @@ Envie uma foto nítida de uma folha de milho ou de batata (JPG ou PNG).
 </div>
 """)
 
+# st.file_uploader cria o campo "Carregar imagem". Enquanto ninguém envia
+# nada, a variável "imagem" vale None. O "key" muda quando clicamos em
+# "Trocar imagem" ou "Sair", o que cria um campo novo e vazio.
 with st.container(key="area_upload"):
     imagem = st.file_uploader(
         "Selecione uma imagem de folha de milho ou batata",
@@ -925,6 +992,8 @@ if imagem is not None:
         unsafe_allow_html=True
     )
 
+    # Abre a imagem e garante 3 canais de cor (vermelho, verde, azul).
+    # Fotos PNG podem vir com um 4º canal (transparência), que o modelo não usa.
     foto = Image.open(imagem).convert("RGB")
 
     arquivo_atual = (imagem.name, imagem.size)
@@ -960,27 +1029,49 @@ if imagem is not None:
         if clicou:
             with st.spinner("A inteligência artificial está analisando a imagem..."):
 
+                # =====================================================
+                # [PASSO 6] O CORAÇÃO DA IA: PREPARAR A IMAGEM E PREVER
+                # =====================================================
+
+                # 6.1 Redimensiona para 224 x 224 pixels: é o tamanho
+                #     de entrada da MobileNetV2 (o mesmo usado no treino).
                 imagem_processada = foto.resize((224, 224))
 
+                # 6.2 Converte a imagem numa matriz de números
+                #     (224 x 224 x 3), com valores de 0 a 255 por pixel.
+                #     ATENÇÃO: NÃO dividimos por 255 aqui, porque o próprio
+                #     modelo já tem uma camada (Rescaling) que faz essa
+                #     conversão por dentro. Dividir aqui estragaria a previsão.
                 imagem_array = np.array(
                     imagem_processada,
                     dtype=np.float32
                 )
 
+                # 6.3 O modelo espera um "lote" de imagens. Acrescentamos
+                #     uma dimensão: (224, 224, 3) vira (1, 224, 224, 3),
+                #     ou seja, um lote com uma imagem só.
                 imagem_array = np.expand_dims(
                     imagem_array,
                     axis=0
                 )
 
+                # 6.4 A previsão! O modelo devolve 7 probabilidades
+                #     (uma por classe) que somam 1 (100%). O [0] pega o
+                #     resultado da primeira (e única) imagem do lote.
                 previsoes = modelo.predict(
                     imagem_array,
                     verbose=0
                 )[0]
 
+                # 6.5 Ordena as classes da maior para a menor probabilidade
+                #     e pega a primeira: essa é a resposta do modelo.
                 ranking = np.argsort(previsoes)[::-1]
 
                 indice = int(ranking[0])
                 confianca = float(previsoes[indice])
+
+                # 6.6 Guarda o resultado na memória da sessão, para ele
+                #     continuar na tela nas próximas execuções do script.
 
                 st.session_state.resultado_analise = {
                     "previsoes": previsoes,
@@ -1008,13 +1099,16 @@ if imagem is not None:
 
 
 # -----------------------------------------
-# DETALHES DO RESULTADO (largura total)
+# [PASSO 7] DETALHES DO RESULTADO (largura total)
 # -----------------------------------------
+# Usa as funções definidas no [PASSO 7] lá em cima.
 
 if resultado is not None:
 
     mostrar_probabilidades(resultado["previsoes"], resultado["indice"])
 
+    # O nome da classe vencedora é a "chave" para buscar os textos
+    # no dicionário TRATAMENTOS ([PASSO 8], arquivo tratamentos.py).
     mostrar_tratamento(classes[resultado["indice"]])
 
     html("""
