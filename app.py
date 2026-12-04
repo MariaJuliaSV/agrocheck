@@ -1,44 +1,4 @@
-# =====================================================================
-#  AGROCHECK — identificação de doenças em folhas de milho e batata
-# =====================================================================
-#
-#  COMO LER ESTE ARQUIVO (roteiro de estudo — acompanha a apostila)
-#  -----------------------------------------------------------------
-#  Procure no arquivo pelas marcações "[PASSO N]" e leia nesta ordem:
-#
-#    [PASSO 1] Importações e configuração da página
-#    [PASSO 2] Login de demonstração (usuários fixos + tela de login)
-#    [PASSO 3] Carregar o modelo de IA (arquivo .keras)
-#    [PASSO 4] Lista de classes (a "tradução" das respostas do modelo)
-#    [PASSO 5] Envio da imagem (file_uploader)
-#    [PASSO 6] O CORAÇÃO DA IA: preparar a imagem e fazer a previsão
-#    [PASSO 7] Mostrar o resultado, as probabilidades e o tratamento
-#    [PASSO 8] Arquivo tratamentos.py (textos de manejo de cada classe)
-#
-#  Partes de "apoio" (pode deixar para o fim):
-#    [APOIO A] função html() — atalho para escrever HTML na página
-#    [APOIO B] bloco de CSS — cores, fontes e formato dos cartões
-#    [APOIO C] script do Enter — pula do campo Usuário para a Senha
-#
-#  IDEIA MAIS IMPORTANTE DO STREAMLIT:
-#    A cada clique ou envio de arquivo, o Streamlit roda ESTE ARQUIVO
-#    INTEIRO de novo, de cima para baixo. Por isso:
-#      - o que precisa "sobreviver" entre um clique e outro fica guardado
-#        em st.session_state (uma espécie de memória da sessão);
-#      - o modelo é carregado só uma vez graças ao @st.cache_resource;
-#      - st.stop() interrompe a execução naquele ponto (usado no login).
-# =====================================================================
 
-
-# [PASSO 1] IMPORTAÇÕES -------------------------------------------------
-# os           -> verificar se o arquivo do modelo existe
-# unicodedata  -> tirar acentos ao comparar o nome de usuário
-# streamlit    -> biblioteca que transforma o script Python em site
-# components   -> permite rodar um pequeno JavaScript (usado no [APOIO C])
-# tensorflow   -> biblioteca de IA que carrega e executa o modelo
-# numpy        -> trabalha com a imagem como uma matriz de números
-# PIL (Pillow) -> abre e redimensiona a imagem enviada
-# tratamentos  -> nosso arquivo com os textos de manejo ([PASSO 8])
 import os
 import unicodedata
 
@@ -50,12 +10,7 @@ from PIL import Image
 
 from tratamentos import TRATAMENTOS
 
-# -----------------------------------------
-# [PASSO 2] LOGIN DE DEMONSTRAÇÃO (parte 1: usuários)
-# -----------------------------------------
-# Usuários e senhas fixos, só para a apresentação do trabalho.
-# Para adicionar, remover ou trocar, basta mudar o dicionário abaixo
-# (à esquerda o nome, como aparece no "Olá", à direita a senha).
+
 
 USUARIOS_DEMO = {
     "Maria Julia": "12345",
@@ -63,11 +18,7 @@ USUARIOS_DEMO = {
     "Isadora": "12345",
 }
 
-# -----------------------------------------
-# [PASSO 1] CONFIGURAÇÕES DA PÁGINA
-# -----------------------------------------
-# Título da aba do navegador, ícone e largura do conteúdo.
-# Precisa ser o primeiro comando "st." que aparece na tela.
+
 
 st.set_page_config(
     page_title="AgroCheck | Milho e Batata",
@@ -76,7 +27,6 @@ st.set_page_config(
 )
 
 
-# [APOIO A] Atalho para escrever HTML (cartões, títulos, avisos) na página.
 def html(conteudo):
     """Mostra um trecho de HTML.
 
@@ -86,14 +36,6 @@ def html(conteudo):
     linhas = [linha.strip() for linha in conteudo.splitlines()]
     st.markdown(" ".join(l for l in linhas if l), unsafe_allow_html=True)
 
-
-# -----------------------------------------
-# [APOIO B] ESTILO VISUAL (CSS)
-# -----------------------------------------
-# Tudo dentro de <style> ... </style> é CSS: define cores, fontes,
-# espaçamentos e o formato dos cartões. Não tem lógica de IA aqui.
-# As classes CSS (ex.: .card, .hero, .badge) são usadas nos trechos
-# de HTML mais abaixo.
 
 st.markdown("""
 <style>
@@ -606,10 +548,6 @@ input[type="password"]::-ms-clear {
 """, unsafe_allow_html=True)
 
 
-# -----------------------------------------
-# [PASSO 2] TELA DE LOGIN (parte 2: funções e tela)
-# -----------------------------------------
-# Funções auxiliares usadas no login e no botão "Sair".
 
 def normalizar(texto):
     """Deixa o texto em minúsculas, sem acentos e sem espaços nas pontas.
@@ -640,8 +578,6 @@ def sair():
     st.session_state.logado = False
     st.session_state.pop("usuario_nome", None)
 
-
-# Percorre o dicionário USUARIOS_DEMO procurando um nome e senha que batam.
 def conferir_login(usuario_digitado, senha_digitada):
     """Devolve o nome do usuário se o login estiver certo, ou None se não."""
     for nome, senha_certa in USUARIOS_DEMO.items():
@@ -650,9 +586,6 @@ def conferir_login(usuario_digitado, senha_digitada):
     return None
 
 
-# [APOIO C] Enter no campo "Usuário" passa para o campo "Senha" (em vez de tentar entrar).
-# O código fica preso só no campo Usuário e só reage à tecla Enter.
-# Se algo der errado, ele não faz nada (o login continua funcionando normal).
 SCRIPT_ENTER_PROXIMO_CAMPO = """
 <script>
 (function () {
@@ -685,8 +618,6 @@ SCRIPT_ENTER_PROXIMO_CAMPO = """
 """
 
 
-# Se ainda NÃO está logado: mostra a tela de login e para por aqui.
-# st.session_state["logado"] é a "memória" que diz se o login já foi feito.
 if not st.session_state.get("logado", False):
 
     html("""
@@ -700,8 +631,6 @@ if not st.session_state.get("logado", False):
     _, col_login, _ = st.columns([1, 2, 1])
 
     with col_login:
-        # st.form agrupa os campos: os valores só são enviados ao clicar
-        # em "Entrar" (ou apertar Enter no campo de senha).
         with st.form("form_login"):
             html('<div class="login-form-titulo">Entrar</div>')
 
@@ -718,8 +647,6 @@ if not st.session_state.get("logado", False):
         if entrar:
             nome_logado = conferir_login(usuario, senha)
             if nome_logado:
-                # Guarda na memória da sessão que entrou e quem entrou,
-                # e roda o script de novo (agora já logado).
                 st.session_state.logado = True
                 st.session_state.usuario_nome = nome_logado
                 st.rerun()
@@ -730,12 +657,10 @@ if not st.session_state.get("logado", False):
 
     components.html(SCRIPT_ENTER_PROXIMO_CAMPO, height=0)
 
-    # Enquanto não houver login, nada abaixo é executado (nem o modelo é carregado)
+   
     st.stop()
 
 
-# Daqui para baixo, o usuário JÁ ESTÁ LOGADO.
-# Saudação + botão Sair, na mesma linha (o botão fica à direita)
 with st.container(
     key="barra_usuario",
     horizontal=True,
@@ -755,18 +680,8 @@ with st.container(
         width="content"
     )
 
-
-# -----------------------------------------
-# [PASSO 3] CARREGAR O MODELO DE IA
-# -----------------------------------------
-# O arquivo .keras é a "IA treinada": guarda a arquitetura MobileNetV2
-# e todos os pesos aprendidos no treino (caderno do Colab).
-
 ARQUIVO_MODELO = "agrocheck_turbinado.keras"
 
-
-# @st.cache_resource faz o modelo ser carregado UMA vez só e reaproveitado
-# em todas as execuções seguintes (carregar a cada clique seria lento).
 @st.cache_resource
 def carregar_modelo():
     return tf.keras.models.load_model(ARQUIVO_MODELO)
@@ -784,17 +699,6 @@ with st.spinner("Preparando o AgroCheck..."):
     modelo = carregar_modelo()
 
 
-# -----------------------------------------
-# [PASSO 4] CLASSES (o que cada saída do modelo significa)
-# -----------------------------------------
-# O modelo devolve 7 números (um por classe). Ele não sabe "nomes":
-# a saída 0 é a classe 0, a saída 1 é a classe 1, e assim por diante.
-# Esta lista traduz a posição para o nome em português.
-
-# A ordem precisa ser IGUAL à do treino (caderno AgroCheck_Treino_Milho_Batata):
-# 0 Corn___Common_Rust_Leaf, 1 Corn___Gray_Leaf_Spot_Leaf, 2 Corn___Healthy_Leaf,
-# 3 Corn___Northern_Leaf_Blight_Leaf, 4 Potato___Early_blight_Leaf,
-# 5 Potato___Late_Blight_Leaf, 6 Potato__Healthy_Leaf
 classes = [
     "Milho - Ferrugem comum",
     "Milho - Mancha cinzenta",
@@ -805,7 +709,6 @@ classes = [
     "Batata saudável"
 ]
 
-# Proteção: confere se o modelo tem o mesmo número de classes da lista acima
 saidas_modelo = modelo.output_shape[-1]
 if saidas_modelo != len(classes):
     st.error(
@@ -815,22 +718,15 @@ if saidas_modelo != len(classes):
     st.stop()
 
 
-# Textos e ícones de cada tipo de resultado (o "tipo" vem do tratamentos.py)
 TIPOS = {
     "saudavel": {"icone": "✅", "badge": "Planta saudável"},
     "doenca": {"icone": "🦠", "badge": "Doença identificada"},
 }
 
-# Abaixo desta pontuação, sugerimos tirar outra foto
 LIMITE_CONFIANCA = 0.60
 
 
-# -----------------------------------------
-# [PASSO 7] FUNÇÕES DE EXIBIÇÃO (são definidas aqui e usadas no fim)
-# -----------------------------------------
-# mostrar_resultado      -> cartão com a classe vencedora e a pontuação
-# mostrar_probabilidades -> barras com a pontuação de todas as classes
-# mostrar_tratamento     -> cartão com sintomas e manejo (do tratamentos.py)
+
 
 def mostrar_resultado(indice, confianca):
     """Card com a identificação e a pontuação da classe vencedora."""
